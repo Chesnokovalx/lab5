@@ -1,44 +1,56 @@
 #include <stdio.h>
 #include "track.h"
 
-int main() {
-    Database db;
-    initDatabase(&db); // Создаем пустую базу
+int main()
+{
+    track_list list;
+    list.lt = NULL;
+    list.fr = NULL;
+    list.n = 0;
+    int choice = -1;
 
-    //загружаем данные из файла при запуске
-    loadFromFile(&db, "database.txt");
+    load_TR(&list, "tracks.txt");
+    while (choice != 0) {
+        printf("\n1. Display all tracks\n");
+        printf("2. Add track\n");
+        printf("3. Delete track\n");
+        printf("4. Edit track\n");
+        printf("5. Found track\n");
+        printf("6. Save\n");
+        printf("0. Exit\n");
+        printf("\nYour choice: ");
+        scanf("%i", &choice);
+        printf("\n");
 
-    int choice;
-    do {
-        printf("\n===== БАЗА ДАННЫХ ТРЕКОВ (SPOTIFY) =====\n");
-        printf("1. Вывести все треки на экран\n");
-        printf("2. Добавить новый трек\n");
-        printf("3. Поиск треков (исполнитель/год)\n");
-        printf("4. Удалить трек по ID\n");
-        printf("5. Редактировать трек по ID\n");
-        printf("6. Сохранить базу в файл\n");
-        printf("0. Выход\n");
-        printf("=========================================\n");
-        printf("Выберите действие: ");
-        
-        scanf("%d", &choice);
-        getchar(); // Очищаем буфер
+        if (choice == 1) {
+            print_TR(&list);
+        } else if (choice == 2) {
+            int id, duration, year;
+            float rating;
+            char title[100], artist[100], album[100];
 
-        switch (choice) {
-            case 1: printTracks(&db); break;
-            case 2: addTrack(&db); break;
-            case 3: searchTracks(&db); break;
-            case 4: deleteTrack(&db); break;
-            case 5: editTrack(&db); break;
-            case 6: saveToFile(&db, "database.txt"); break;
-            case 0:
-                saveToFile(&db, "database.txt");
-                freeDatabase(&db);
-                printf("Выход из программы.\n");
-                break;
-            default: printf("Неверный выбор.\n");
+            printf("Enter id : ");       scanf("%i", &id);
+            printf("Enter title : ");    scanf("%s", title);
+            printf("Enter artist : ");   scanf("%s", artist);
+            printf("Enter album : ");    scanf("%s", album);
+            printf("Enter duration : "); scanf("%i", &duration);
+            printf("Enter year : ");     scanf("%i", &year);
+            printf("Enter rating : ");   scanf("%f", &rating);
+
+            add_TR(&list, id, title, artist, album, duration, year, rating);
+        } else if (choice == 3) {
+            int index;
+            printf("Which number to delete? "); scanf("%i", &index);
+            del_TR(&list, index - 1);
+        } else if (choice == 4) {
+            edit_TR(&list);
+        } else if (choice == 5) {
+            search_TR(&list);
+        } else if (choice == 6) {
+            save_TR(&list, "tracks.txt");
+            printf("Save successfully.\n");
         }
-    } while (choice != 0);
-
+    }
+    free_TR(&list);
     return 0;
 }
