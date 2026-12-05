@@ -1,13 +1,16 @@
 all: app
 
-app: track.o main.o
-	gcc track.o main.o -o app
-
-track.o: track.c track.h
-	gcc -c track.c
+app: main.o track.o
+	gcc -o app main.o track.o
 
 main.o: main.c track.h
 	gcc -c main.c
 
+track.o: track.c track.h
+	gcc -c track.c
+
+run: app
+	./app
+
 clean:
-	rm -f *.o app
+	rm -f main.o track.o app
