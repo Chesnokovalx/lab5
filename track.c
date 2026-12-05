@@ -1,261 +1,208 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "track.h"
 
-// Функция для безопасного ввода строк
-void readString(char* buffer, int max_len) {
-    fgets(buffer, max_len, stdin);
-    // Убираем символ перевода строки '\n', который добавляет fgets
-    size_t len = strlen(buffer);
-    if (len > 0 && buffer[len - 1] == '\n') {
-        buffer[len - 1] = '\0';
+
+void load_TR(track_list *list, const char *filename) {
+    FILE *f = fopen(filename, "r");
+    if (!f) return;
+
+    int id, duration, year;
+    float rating;
+    char title[100], artist[100], album[100];
+
+    while (fscanf(f, "%i %s %s %s %i %i %f",
+                  &id, title, artist, album, &duration, &year, &rating) == 7) {
+        add_TR(list, id, title, artist, album, duration, year, rating);
     }
+    fclose(f);
 }
 
-//создаем пустой массив
-void initDatabase(Database* db) {
-    db->data = NULL;
-    db->count = 0;
-    db->capacity = 0;
+
+void save_TR(track_list *list, const char *filename) {
+    FILE *f = fopen(filename, "w");
+    if (!f) return;
+
+    track *curr = list->fr;
+    while (curr != NULL) {
+        fprintf(f, "%i %s %s %s %i %i %.2f\n",
+                curr->id, curr->title, curr->artist, curr->album,
+                curr->duration, curr->year, curr->rating);
+        curr = curr->next;
+    }
+    fclose(f);
 }
 
-// Добавление трека с автоматическим расширением памяти
-void addTrack(Database* db) {
-    // Если массив заполнен, расширяем его в 2 раза
-    if (db->count >= db->capacity) {
-        int new_capacity = (db->capacity == 0) ? 2 : db->capacity * 2;
-        // перевыделяем память под новый размер
-        Track* new_data = realloc(db->data, new_capacity * sizeof(Track));
-        if (new_data == NULL) {
-            printf("Ошибка выделения памяти!\n");
-            return;
+
+void free_TR(track_list *list) {
+    track *curr = list->fr;
+    while (curr != NULL) {
+        track *temp = curr;
+        curr = curr->next;
+        free(temp);
+    }
+    list->fr = NULL;
+    list->lt = NULL;
+    list->n = 0;
+}
+
+
+void add_TR(track_list *list, int id, const char *title, const char *artist,
+            const char *album, int duration, int year, float rating) {
+    track *new_item = (track*)malloc(sizeof(track));
+    new_item->id = id;
+    strcpy(new_item->title, title);
+    strcpy(new_item->artist, artist);
+    strcpy(new_item->album, album);
+    new_item->duration = duration;
+    new_item->year = year;
+    new_item->rating = rating;
+    new_item->next = NULL;
+
+    if (list->fr == NULL) {
+        new_item->prev = NULL;
+        list->fr = new_item;
+        list->lt = new_item;
+    } else {
+        new_item->prev = list->lt;
+        list->lt->next = new_item;
+        list->lt = new_item;
+    }
+    list->n++;
+}
+
+
+void print_TR(track_list *list) {
+    if (list->fr == NULL) {
+        printf("No data.\n");
+        return;
+    }
+    track *curr = list->fr;
+    printf("\nTrack list\n");
+
+    while (curr != NULL) {
+        printf("ID: %-3i | %-20s | Artist: %-20s | Album: %-20s | %i sec | %i | %.1f/5\n",
+               curr->id, curr->title, curr->artist, curr->album,
+               curr->duration, curr->year, curr->rating);
+        curr = curr->next;
+    }
+    printf("\n");
+}
+
+
+void del_TR(track_list *list, int index) {
+    if (index < 0 || index >= list->n) {
+        printf("Incorrect index.\n");
+        return;
+    }
+
+    track *curr = list->fr;
+    for (int i = 0; i < index; i++) {
+        curr = curr->next;
+    }
+
+    if (curr->prev) curr->prev->next = curr->next;
+    else list->fr = curr->next;
+
+    if (curr->next) curr->next->prev = curr->prev;
+    else list->lt = curr->prev;
+
+    free(curr);
+    list->n--;
+    printf("Delete successfully.\n");
+}
+
+
+void edit_TR(track_list *list) {
+    if (list->fr == NULL) {
+        printf("No data.\n");
+        return;
+    }
+
+    int index;
+    printf("Enter the number to edit: ");
+    while (getchar() != '\n');
+    scanf("%i", &index);          // было "&i" — исправлено на "%i"
+    index--;
+
+    if (index < 0 || index >= list->n) {
+        printf("Incorrect index.\n");
+        return;
+    }
+
+    track *curr = list->fr;
+    for (int i = 0; i < index; i++) curr = curr->next;
+
+    int choice = -1;
+    while (choice != 0) {
+        printf("\n Edit track \n");
+        printf("1. Title   (current: %s)\n", curr->title);
+        printf("2. Artist  (current: %s)\n", curr->artist);
+        printf("3. Album   (current: %s)\n", curr->album);
+        printf("4. Duration(current: %i sec)\n", curr->duration);
+        printf("5. Year    (current: %i)\n", curr->year);
+        printf("6. Rating  (current: %.1f)\n", curr->rating);
+        printf("0. Finish editing\n");
+        printf("What do you want to change: ");
+        while (getchar() != '\n');
+        scanf("%i", &choice);
+
+        if (choice == 1) {
+            printf("Enter new title: ");    scanf("%s", curr->title);
+        } else if (choice == 2) {
+            printf("Enter new artist: ");   scanf("%s", curr->artist);
+        } else if (choice == 3) {
+            printf("Enter new album: ");    scanf("%s", curr->album);
+        } else if (choice == 4) {
+            printf("Enter new duration: "); scanf("%i", &curr->duration);
+        } else if (choice == 5) {
+            printf("Enter new year: ");     scanf("%i", &curr->year);
+        } else if (choice == 6) {
+            printf("Enter new rating: ");   scanf("%f", &curr->rating);
+        } else if (choice == 0) {
+            printf("Editing is complete.\n");
         }
-        db->data = new_data;
-        db->capacity = new_capacity;
     }
-
-    Track* new_track = &db->data[db->count];
-    new_track->id = db->count + 1; // ID просто по порядку
-
-    printf("Введите название трека: ");
-    readString(new_track->title, sizeof(new_track->title));
-
-    printf("Введите исполнителя: ");
-    readString(new_track->artist, sizeof(new_track->artist));
-
-    printf("Введите жанр: ");
-    readString(new_track->genre, sizeof(new_track->genre));
-
-    printf("Введите год выпуска: ");
-    scanf("%d", &new_track->year);
-    getchar(); // Очищаем буфер от \n после ввода числа
-
-    printf("Введите длительность (в секундах): ");
-    scanf("%d", &new_track->duration);
-    getchar();
-
-    db->count++;
-    printf("Трек успешно добавлен!\n");
 }
 
-// Вывод всех треков
-void printTracks(const Database* db) {
-    if (db->count == 0) {
-        printf("База данных пуста.\n");
-        return;
-    }
-    printf("\n--- Список треков ---\n");
-    for (int i = 0; i < db->count; i++) {
-        printf("ID: %d | Название: %s | Исполнитель: %s | Жанр: %s | Год: %d | Длительность: %d сек.\n",
-               db->data[i].id, db->data[i].title, db->data[i].artist,
-               db->data[i].genre, db->data[i].year, db->data[i].duration);
-    }
-    printf("---------------------\n");
-}
 
-// Поиск по 2 параметрам (исполнитель и год)
-void searchTracks(const Database* db) {
-    if (db->count == 0) {
-        printf("База пуста, искать нечего.\n");
-        return;
-    }
-    char search_artist[100];
-    int search_year;
-    
-    printf("Введите исполнителя для поиска (или оставьте пустым, нажав Enter): ");
-    readString(search_artist, sizeof(search_artist));
-    
-    printf("Введите год выпуска для поиска (или 0, чтобы пропустить): ");
-    scanf("%d", &search_year);
-    getchar();
+void search_TR(track_list *list) {
+    int choice;
+    printf("Search\n 1. By artist\n 2. By album\n Your choice: ");
+    scanf("%i", &choice);
 
+    track *curr = list->fr;
     int found = 0;
-    printf("\n--- Результаты поиска ---\n");
-    for (int i = 0; i < db->count; i++) {
-        int artist_match = (strlen(search_artist) == 0) || (strstr(db->data[i].artist, search_artist) != NULL);
-        int year_match = (search_year == 0) || (db->data[i].year == search_year);
 
-        if (artist_match && year_match) {
-            printf("ID: %d | %s - %s (Год: %d)\n", db->data[i].id, db->data[i].artist, db->data[i].title, db->data[i].year);
-            found++;
+    if (choice == 1) {
+        char artist[100];
+        printf("Enter artist: ");
+        scanf("%s", artist);
+
+        while (curr != NULL) {
+            if (strcmp(curr->artist, artist) == 0) {
+                printf("Found: ID: %-3i | %-20s | %-20s | %-20s | %i sec | %i | %.1f/5\n",
+                       curr->id, curr->title, curr->artist, curr->album,
+                       curr->duration, curr->year, curr->rating);
+                found = 1;
+            }
+            curr = curr->next;
         }
-    }
-    if (found == 0) printf("Ничего не найдено.\n");
-    else printf("Найдено треков: %d\n", found);
-    printf("-------------------------\n");
-}
+    } else if (choice == 2) {
+        char album[100];
+        printf("Enter album: "); scanf("%s", album);
 
-// Удаление по ID
-void deleteTrack(Database* db) {
-    int id;
-    printf("Введите ID трека для удаления: ");
-    scanf("%d", &id);
-    getchar();
-
-    int index = -1;
-    for (int i = 0; i < db->count; i++) {
-        if (db->data[i].id == id) {
-            index = i;
-            break;
-        }
-    }
-
-    if (index == -1) {
-        printf("Трек с таким ID не найден.\n");
-        return;
-    }
-
-    // Сдвигаем все элементы после удаленного на одну позицию влево
-    for (int i = index; i < db->count - 1; i++) {
-        db->data[i] = db->data[i + 1];
-    }
-    db->count--;
-    printf("Трек удален.\n");
-}
-
-// Редактирование по ID
-void editTrack(Database* db) {
-    int id;
-    printf("Введите ID трека для редактирования: ");
-    scanf("%d", &id);
-    getchar();
-
-    int index = -1;
-    for (int i = 0; i < db->count; i++) {
-        if (db->data[i].id == id) {
-            index = i;
-            break;
+        while (curr != NULL) {
+            if (strcmp(curr->album, album) == 0) {
+                printf("Found: ID: %-3i | %-20s | %-20s | %-20s | %i sec | %i | %.1f/5\n",
+                       curr->id, curr->title, curr->artist, curr->album,
+                       curr->duration, curr->year, curr->rating);
+                found = 1;
+            }
+            curr = curr->next;
         }
     }
 
-    if (index == -1) {
-        printf("Трек с таким ID не найден.\n");
-        return;
-    }
-
-    Track* t = &db->data[index];
-    printf("Текущее название: %s\n", t->title);
-    printf("Новое название (Enter - оставить как есть): ");
-    char temp[100];
-    readString(temp, sizeof(temp));
-    if (strlen(temp) > 0) strcpy(t->title, temp);
-
-    printf("Текущий исполнитель: %s\n", t->artist);
-    printf("Новый исполнитель (Enter - оставить как есть): ");
-    readString(temp, sizeof(temp));
-    if (strlen(temp) > 0) strcpy(t->artist, temp);
-
-    printf("Текущий жанр: %s\n", t->genre);
-    printf("Новый жанр (Enter - оставить как есть): ");
-    readString(temp, sizeof(temp));
-    if (strlen(temp) > 0) strcpy(t->genre, temp);
-
-    printf("Текущий год: %d\n", t->year);
-    printf("Новый год (0 - оставить как есть): ");
-    int new_year;
-    scanf("%d", &new_year); getchar();
-    if (new_year != 0) t->year = new_year;
-
-    printf("Текущая длительность: %d\n", t->duration);
-    printf("Новая длительность (0 - оставить как есть): ");
-    int new_dur;
-    scanf("%d", &new_dur); getchar();
-    if (new_dur != 0) t->duration = new_dur;
-
-    printf("Трек успешно обновлен.\n");
+    if (!found) printf("No matches found.\n");
 }
-
-// Освобождение памяти
-void freeDatabase(Database* db) {
-    if (db->data != NULL) {
-        free(db->data);
-        db->data = NULL;
-    }
-    db->count = 0;
-    db->capacity = 0;
-}
-
-// Сохранение в файл
-int saveToFile(const Database* db, const char* filename) {
-    FILE* file = fopen(filename, "w");
-    if (file == NULL) {
-        printf("Ошибка открытия файла для записи!\n");
-        return 0;
-    }
-    
-    //записываем количество элементов
-    fprintf(file, "%d\n", db->count);
-    
-    //записываем сами элементы
-    for (int i = 0; i < db->count; i++) {
-        fprintf(file, "%d\n%s\n%s\n%s\n%d\n%d\n",
-                db->data[i].id, db->data[i].title, db->data[i].artist,
-                db->data[i].genre, db->data[i].year, db->data[i].duration);
-    }
-    
-    fclose(file);
-    printf("База данных сохранена в файл %s\n", filename);
-    return 1;
-}
-
-// Загрузка из файла
-int loadFromFile(Database* db, const char* filename) {
-    FILE* file = fopen(filename, "r");
-    if (file == NULL) {
-        printf("Файл не найден. Начинаем с пустой базы.\n");
-        return 0;
-    }
-
-    // Очищаем текущую базу перед загрузкой
-    freeDatabase(db);
-
-    int count;
-    if (fscanf(file, "%d\n", &count) != 1) {
-        fclose(file);
-        return 0; // Файл пустой или поврежден
-    }
-
-    // Выделяем память под все элементы сразу
-    db->data = malloc(count * sizeof(Track));
-    if (db->data == NULL && count > 0) {
-        printf("Ошибка памяти при загрузке!\n");
-        fclose(file);
-        return 0;
-    }
-    
-    db->capacity = count;
-    db->count = count;
-
-    for (int i = 0; i < count; i++) {
-        // fscanf с %[^\n] читает строку до перевода строки
-        fscanf(file, "%d\n", &db->data[i].id);
-        fscanf(file, "%[^\n]\n", db->data[i].title);
-        fscanf(file, "%[^\n]\n", db->data[i].artist);
-        fscanf(file, "%[^\n]\n", db->data[i].genre);
-        fscanf(file, "%d\n", &db->data[i].year);
-        fscanf(file, "%d\n", &db->data[i].duration);
-    }
-
-    fclose(file);
-    printf("База данных успешно загружена из %s. Треков: %d\n", filename, db->count);
-    return 1;
-}
-
